@@ -170,7 +170,7 @@ npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust github qiaoji
 
 按命令提示确认，并由你完成可能弹出的浏览器验证或 2FA。外层 `npx --yes` 仅确认运行指定 npm 版本；这里未给内层 trust 加 `--yes`，因此仍保留创建配置的确认。
 
-**两个包都要配，主包配置不会自动授权子包。** `qiaojin923` 是 GitHub 用户名，`qiaojin` 是 npm 用户名；`--file` 只填文件名，不带 `.github/workflows/`。`--allow-publish` 授予本流程使用的直接发布权限，不需要 `--allow-stage-publish`。这两条命令只建立信任，不会发布包，也不用把本地 npm token 放进 GitHub。
+**两个包都要配，主包配置不会自动授权子包。** `qiaojin923` 是 GitHub 用户名，`qiaojin` 是 npm 用户名；`--file` 只填文件名，不带 `.github/workflows/`。`--allow-publish` 授予本流程使用的直接发布权限。网页端的 `npm stage publish` 始终允许，本流程不使用暂存发布；无需另加 `--allow-stage-publish`。这两条命令只建立信任，不会发布包，也不用把本地 npm token 放进 GitHub。
 
 ### 5.3 回读确认
 
@@ -200,42 +200,106 @@ npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust revoke @qiaoj
 | Repository | `npm-oidc-release-lab` |
 | Workflow filename | `publish-ng.yml`（只填文件名，不带目录） |
 | Environment name | `npm-production` |
-| Allowed actions | 勾选 **Allow npm publish**；仅有 npm stage publish 不够 |
+| Allowed actions | 勾选 **Allow npm publish**；网页端 npm stage publish 始终允许，但本流程不使用暂存发布 |
 | Allow npm dist-tag | 本演练不调用独立 dist-tag 管理命令，可不勾选 |
 
 保存每个包的配置。不要把 `build-candidate.yml` 填成发布 workflow。新配置创建后应在 **2 天内完成首次成功的 OIDC 发布**；过期则删除重建。
 
-**完成后告诉助手“两个包的信任已配置，可以演练 0.0.1”。** 助手随后才能启动真实 GitHub 发布；此时还没有任何 GitHub npm 发布被执行。
+**完成后告诉助手“两个包的信任已配置，可以演练 0.0.1”。** 随后由你按第 6 节亲自上传、预览和发布，助手提供命令并检查结果。
 
-## 6. 上传现成 tgz、先预览、再 OIDC 发布（助手执行；审批由你操作）
+## 6. 亲自上传现成 tgz、预览和发布（全部由你执行）
 
-确认你的候选验收和两份 npm 信任都完成后，助手执行以下原有发布入口。你也可以在本地亲自执行相同命令：
+本节的上传、启动 workflow 和审批都由你操作；助手只准备说明、读取状态和检查结果。每一步确认成功后再进行下一步。发布消费已验收的构建产物，不重新编译或 npm pack。
+
+### 6.0 本轮演练的已有状态
+
+2026-11-27（北京时间），助手提前上传了 `npm-0.0.1-b1`，并启动 dry run `45856409030`，尚未执行真实 npm 发布。为让你亲自走完上传步骤，本轮改用新的 GitHub Release tag `npm-0.0.1-b1-manual`，仍使用原来的 0.0.1 tgz，不改变 npm 版本。
+
+先由你取消提前启动的 dry run，不要批准它：
 
 ```bash
-node scripts/npm-release/release.mjs upload ./downloads/candidate/npm-tgz npm-0.0.1-b1
-node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0.1-b1 special --dry-run
+gh run cancel 45856409030 --repo qiaojin923/npm-oidc-release-lab
 ```
 
-upload 创建普通 GitHub Release，不标记 Latest；不会锁死 tag/资产。start 自动传入 SHA256SUMS 的摘要，无需手工编辑 manifest 或提交发布 PR。
+若已结束则先查看状态，无需重复取消。旧的 Release 可以保留作记录；接下来的命令均使用新 tag，避免与已经存在的 Release 冲突。
 
-**人工审批**：打开仓库 → Actions → 对应运行。如果显示 Waiting，点击 **Review deployments**，勾选 `npm-production`，点击 **Approve and deploy**。dry run 也需要审批。这里的批准由你完成，助手不代点。
+### 6.1 确认本地产物
 
-预览应显示：
+```bash
+cd /Users/admin/Desktop/ai-workflow/npm-oidc-release-lab
+npm ci --prefix scripts/npm-release --ignore-scripts --registry=https://registry.npmjs.org/
+ls -lh downloads/candidate/npm-tgz
+node scripts/check-candidate.mjs downloads/candidate/npm-tgz
+```
+
+目录中应有以下三份文件，检查应输出 `Consumer verified: Hello, release lab!`：
+
+```text
+qiaojin-oidc-lab-core-0.0.1.tgz
+qiaojin-oidc-lab-sdk-0.0.1.tgz
+SHA256SUMS
+```
+
+这些文件已从 GitHub 构建 `45851448665` 下载。若在另一台机器从零下载，在一个尚不存在或为空的目录执行：
+
+```bash
+gh run download 45851448665 --repo qiaojin923/npm-oidc-release-lab --name candidate-0.0.1 --dir downloads/candidate
+```
+
+已有文件时跳过下载，保留同一批已验收字节。demo 验收见第 3 节；这里上传的是 npm 产物。
+
+### 6.2 上传：创建 GitHub Release 并上传附件
+
+```bash
+node scripts/npm-release/release.mjs upload ./downloads/candidate/npm-tgz npm-0.0.1-b1-manual
+```
+
+这一条命令会读取并校验本地 `SHA256SUMS` 和 tgz，创建 tag 为 `npm-0.0.1-b1-manual` 的普通 GitHub Release，并自动上传上述三份文件。无需网页逐个上传，也无需打包整个目录。它不会启动发布 workflow 或发布 npm。
+
+成功后终端会打印 Release URL 和 `SHA256SUMS SHA256`。打开 URL 查看 Assets，或执行：
+
+```bash
+gh release view npm-0.0.1-b1-manual --repo qiaojin923/npm-oidc-release-lab --json tagName,assets,url
+```
+
+确认三个附件齐全。upload 不标记 Latest，不锁死 tag/资产。如果失败，先把错误给助手检查，不要重新打包。
+
+**到这里可以停下，把上传结果发给助手检查。**
+
+### 6.3 预览：启动 dry run
+
+上传检查通过后，由你执行：
+
+```bash
+node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0.1-b1-manual special --dry-run
+```
+
+其中 `npm-0.0.1-b1-manual` 是定位附件的 GitHub Release tag，`special` 是 npm 发布使用的 dist-tag。start 自动计算并传入校验文件摘要，无需编辑 manifest。它会打印 Actions 运行链接。
+
+打开运行链接，等待出现 **Review deployments**，勾选 `npm-production`，点击 **Approve and deploy**。dry run 也需要你审批；不要用其他运行的审批页面。
+
+运行完成应全绿，Summary 中两个包的计划为：
 
 ```text
 @qiaojin/oidc-lab-core   0.0.1   publish
 qiaojin-oidc-lab-sdk     0.0.1   publish
 ```
 
-dry run 不会请求 npm publish，不能据此认定 OIDC 通过。预览成功后再执行真实发布：
+这里的 publish 表示计划动作，dry run 不执行 npm publish，也不能据此判定 OIDC 已通过。把运行链接发给助手检查，通过后再继续下一步。
+
+### 6.4 真实发布
+
+由你执行与预览相同的命令，去掉 `--dry-run`：
 
 ```bash
-node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0.1-b1 special
+node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0.1-b1-manual special
 ```
 
-再次由你批准 Environment。runner 通过自己的 OIDC 身份发布，子包先发、主包最后；没有读取你的本地 npm 登录。
+打开这次新运行的链接，再由你批准 `npm-production`。这一步批准后 runner 会真实发布 npm：先子包、再主包。runner 使用自己的 OIDC 身份，不读取你的本地 npm 登录。
 
-助手随后检查 Actions 全绿、两包 `0.0.1` 存在、special 指向 `0.0.1`，并只安装主包的指定版本验证 npm 自动解析子包。可手动回读：
+### 6.5 发布后回读和安装检查
+
+运行成功后，由你执行：
 
 ```bash
 npm view @qiaojin/oidc-lab-core@0.0.1 version --registry=https://registry.npmjs.org/
@@ -244,22 +308,26 @@ npm dist-tag ls @qiaojin/oidc-lab-core --registry=https://registry.npmjs.org/
 npm dist-tag ls qiaojin-oidc-lab-sdk --registry=https://registry.npmjs.org/
 ```
 
-全部成功后再用相同文件执行一次 start，应均显示 `reuse`，不会再次 publish。
+预期两包都有 0.0.1，主包依赖子包 0.0.1，两个 `special` 都指向 0.0.1。首次发布保持之前的 `latest` 指向不变。助手还会只安装 registry 上的主包指定版本，验证依赖自动解析及调用结果。
+
+### 6.6 相同产物重试
+
+发布核对通过后，由你再次执行第 6.4 节的 start 并审批。预期两包都显示 `reuse`，无需重新发布；这验证相同产物重试不会造成冲突。若部分失败，也先保留原文件，让助手读日志确认后，再按同一批文件恢复。
 
 ## 7. 允许 / 拒绝 / 中途失败恢复（首次成功后逐项进行）
 
-这部分只在本测试仓库和两个测试包执行。每次由助手准备新候选、上传和启动，**npm 配置改动与每次 Environment 批准/拒绝由你操作**。需要写入 npm 的负向测试必须使用尚未发布的新版本；用已成功的 0.0.1 重试只会 reuse，不能测试身份拒绝。
+这部分只在本测试仓库和两个测试包执行。**构建触发、下载、验收、上传、启动发布、npm 配置改动，以及每次 Environment 批准/拒绝均由你按手册执行**；助手准备命令并检查结果。需要写入 npm 的负向测试必须使用尚未发布的新版本；用已成功的 0.0.1 重试只会 reuse，不能测试身份拒绝。
 
 ### 7.1 Environment 拒绝
 
-助手对新候选启动 dry run。你在 Review deployments 点击 **Reject**。运行应停止；npm 不出现新版本。随后重新 start 并 Approve，应进入计划检查。
+你对新候选启动 dry run。你在 Review deployments 点击 **Reject**。运行应停止；npm 不出现新版本。随后重新 start 并 Approve，应进入计划检查。
 
 ### 7.2 错误 workflow 和错误 Environment
 
-助手构建、下载、验收并上传 `0.0.2`，Release tag 为 `npm-0.0.2-b2`。你先改子包的 npm trust：
+你按第 8 节构建、下载、验收并上传 `0.0.2`，Release tag 为 `npm-0.0.2-b2`。你先改子包的 npm trust：
 
 1. 暂时删除子包原正确配置，避免仍有其他正确配置授权。新建 GitHub Publisher，其他字段保持原值，Workflow filename 故意填 `denied.yml`，并允许 npm publish。
-2. 告诉助手已改错 workflow。助手以 0.0.2 的同一批文件启动真实发布，你批准 Environment；应在子包 npm publish 时拒绝，主包也未发布。
+2. 你以 0.0.2 的同一批文件启动真实发布并批准 Environment；应在子包 npm publish 时拒绝，主包也未发布。
 3. 由你删除错误配置，再新建：workflow 恢复 `publish-ng.yml`，Environment 故意填 `npm-denied`。重复真实 start 和人工批准；应再次拒绝。
 4. 若要验证错误 repository，也可以在同一子包配置中改填另一个测试 repository，保持没有正确配置同时存在；运行同样应拒绝。不要让错误 repository 指向工作仓库。
 
@@ -270,14 +338,14 @@ npm dist-tag ls qiaojin-oidc-lab-sdk --registry=https://registry.npmjs.org/
 仍使用未完整发布的同一批 `0.0.2`：
 
 1. **你操作**：将子包 trust 恢复第 5 节的正确值；将主包 trust 改为错误 `denied.yml`，不要保留主包其他正确配置。
-2. **助手操作**：以同一批文件真实 start；**你审批**。预期子包成功发布 0.0.2，主包被拒绝。
+2. **你操作**：以同一批文件真实 start，并审批。预期子包成功发布 0.0.2，主包被拒绝。
 3. **你操作**：恢复主包正确 trust，并告诉助手已恢复。
-4. **助手操作**：相同文件重试；**你审批**。预期子包显示 reuse、主包 publish 成功。
+4. **你操作**：相同文件重试，并审批。预期子包显示 reuse、主包 publish 成功。
 5. 再次相同文件 start；均 reuse。助手回读两个包和 special，并保存运行链接。
 
 ### 7.4 资产替换检测（可选）
 
-助手用新的 `0.0.3` 候选启动 dry run，在审批等待期间准备一份与启动摘要不一致的测试资产；你确认替换后再批准运行。预期发布前摘要失败且 npm 不出现 0.0.3。恢复原始已验收资产后从本地目录重新 start。此演练与身份拒绝分开进行，避免混淆结果。
+你用新的 `0.0.3` 候选启动 dry run，在审批等待期间按助手提供的步骤准备一份与启动摘要不一致的测试资产，亲自替换后再批准运行。预期发布前摘要失败且 npm 不出现 0.0.3。恢复原始已验收资产后从本地目录重新 start。此演练与身份拒绝分开进行，避免混淆结果。
 
 ## 8. 日常纠错和新的候选构建
 
