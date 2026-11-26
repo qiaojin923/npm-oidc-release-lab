@@ -9,4 +9,6 @@
 
 `build-candidate.yml` 模拟独立构建系统，只构建、pack 和保存产物，没有 npm 发布权限。`publish-ng.yml` 只下载并发布已验收 tgz，不重新构建或 pack。
 
+主包为 `qiaojin-oidc-lab-sdk`，子包为 `@qiaojin/oidc-lab-core`；两个 CI 候选已经构建成功，见进度页。
+
 首次 `0.0.0` 由包维护者本地手动发布，之后再配置 Trusted Publisher，最后通过 GitHub 发布 `0.0.1`。仓库中不保存 npm token。
