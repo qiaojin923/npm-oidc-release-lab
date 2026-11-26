@@ -23,7 +23,7 @@
 本仓库有两个相互独立的入口：
 
 - **Build rehearsal candidate**（`build-candidate.yml`）：模拟构建系统，生成 dist、从 dist 执行一次 npm pack、生成 SHA256SUMS、验证消费者，再保存 Actions artifact。没有 OIDC 发布权限。
-- **Publish demo packages to npm**（`publish-ng.yml`）：下载已经上传的 Release 资产，校验并 OIDC publish。不重新 build、pack 或做消费者测试。
+- **Publish demo packages to npm**（`publish-ng.yml`）：先在只读预览 job 下载已经上传的 Release 资产并生成审批清单，审批后再校验并 OIDC publish。不重新 build、pack 或做消费者测试。
 
 ## 2. 已由助手准备的内容
 
@@ -276,7 +276,17 @@ node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0
 
 其中 `npm-0.0.1-b1-manual` 是定位附件的 GitHub Release tag，`special` 是 npm 发布使用的 dist-tag。start 自动计算并传入校验文件摘要，无需编辑 manifest。它会打印 Actions 运行链接。
 
-打开运行链接，等待出现 **Review deployments**，勾选 `npm-production`，点击 **Approve and deploy**。dry run 也需要你审批；不要用其他运行的审批页面。
+打开运行链接，先等待 **Review release artifacts** job 成功，再点击左侧 **Summary**，向下查看该 job 的 **Release review** 清单。审批之前清单就已生成，包含：
+
+- 本次是 **DRY RUN** 还是 **REAL PUBLISH**。
+- GitHub Release tag 及其链接。
+- npm dist-tag，例如 special。
+- 每个包的实际版本、计划动作 publish/reuse、tgz 下载链接和 SHA256。
+- SHA256SUMS 文件链接及本次启动绑定的摘要。
+
+版本来自 tgz 内的 package.json。点击 tgz 链接可下载产物，或打开 Release 的 Assets 核对三份附件。preview job 只有只读权限，没有 OIDC 发布权限，也不重新 build/pack。
+
+确认清单与验收候选一致后，才点击 **Review deployments**，勾选 `npm-production`，点击 **Approve and deploy**。审批弹窗本身不嵌入完整清单；先在同一次运行的 Summary 查看。dry run 也保留人工审批，用于演练门禁；不要用其他运行的审批页面。发布 job 的名称同时显示主包版本、npm dist-tag 和 Release tag。
 
 运行完成应全绿，Summary 中两个包的计划为：
 
@@ -295,7 +305,7 @@ qiaojin-oidc-lab-sdk     0.0.1   publish
 node scripts/npm-release/release.mjs start ./downloads/candidate/npm-tgz npm-0.0.1-b1-manual special
 ```
 
-打开这次新运行的链接，再由你批准 `npm-production`。这一步批准后 runner 会真实发布 npm：先子包、再主包。runner 使用自己的 OIDC 身份，不读取你的本地 npm 登录。
+打开这次新运行的链接，等待只读预览成功，先在 **Summary → Review release artifacts → Release review** 检查清单。确认 Mode 是 **REAL PUBLISH**、版本和 dist-tag 正确后，再由你批准 `npm-production`。这一步批准后 runner 会真实发布 npm：先子包、再主包。runner 使用自己的 OIDC 身份，不读取你的本地 npm 登录。
 
 ### 6.5 发布后回读和安装检查
 
@@ -324,6 +334,8 @@ npm dist-tag ls @qiaojin/oidc-lab-core --registry=https://registry.npmjs.org/
 ```
 
 应看到版本 0.0.1 和 special: 0.0.1。然后由你重新执行第 6.4 节的 start，启动使用当前 main 代码的新运行，不要点旧运行的 Re-run。候选 tgz 和 Release tag 均复用原值，不重新 pack 或上传。新运行校验子包字节后显示 reuse，只发布主包；主包也可能经历 Validating。若审核失败，先查看 npm 页面给出的原因并告诉助手，不要立刻换版本号重发。
+
+本轮恢复已成功：运行 `45860757797` 校验并复用了子包，只提交主包；等待 npm 处理后，两包 0.0.1 的 special 均已回读确认，产物摘要与原始候选一致。
 
 ### 6.7 相同产物重试
 

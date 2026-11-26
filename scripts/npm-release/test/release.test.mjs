@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import * as tar from 'tar';
 import { checksums, config, hash, load, order, plan, safeAsset, safeTag } from '../lib.mjs';
-import { npmEnv, publish, startArgs, uploadArgs } from '../release.mjs';
+import { npmEnv, publish, releaseSummary, startArgs, uploadArgs } from '../release.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-lab-tests-'));
 const main = config.main, core = config.packages[1];
@@ -114,4 +114,23 @@ test('an accepted but invisible publish stops without resending or publishing ma
     read: reader(docs), send: p => writes.push(p.name), pause: async () => {}, visibilityAttempts: 3,
   }), /npm accepted.*visibility is not confirmed/);
   assert.deepEqual(writes, [core]);
+});
+
+test('approval review identifies exact artifacts, mode, versions and channel without publishing', async () => {
+  const dir = await fixture(), loaded = await load(dir), docs = { [main]: empty(), [core]: empty() };
+  const actions = await publish(loaded, dir, 'special', true, {
+    read: reader(docs), send: () => assert.fail('preview must not publish'),
+    releaseTag: 'npm-0.0.1-b1-manual', requestedDryRun: false,
+  });
+  const summary = releaseSummary(loaded, actions, 'npm-0.0.1-b1-manual', 'special', false);
+  assert.match(summary, /REAL PUBLISH/);
+  assert.match(summary, /npm dist-tag: \*\*special\*\*/);
+  assert.ok(summary.includes(`/releases/tag/npm-0.0.1-b1-manual`));
+  assert.ok(summary.includes(loaded.digest));
+  for (const pkg of loaded.packages) {
+    assert.ok(summary.includes(`| ${pkg.name} | ${pkg.version} | publish |`));
+    assert.ok(summary.includes(`/releases/download/npm-0.0.1-b1-manual/${pkg.asset}`));
+    assert.ok(summary.includes(pkg.sha256));
+  }
+  assert.match(releaseSummary(loaded, actions, 'tag', 'special', true), /DRY RUN — no npm publish/);
 });

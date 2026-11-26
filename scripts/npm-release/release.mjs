@@ -20,9 +20,27 @@ export function npmEnv() {
 }
 const npmPublish = pkg => execFileSync('npm', ['publish', path.resolve(pkg.file), '--registry', config.registry, '--access', 'public', '--tag', pkg.distTag, '--ignore-scripts', '--provenance=false'], { env: npmEnv(), stdio: 'inherit' });
 
-export async function publish(loaded, dir, distTag, dryRun, { read = readRegistry, send = npmPublish, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), visibilityAttempts = 31 } = {}) {
+export function releaseSummary(loaded, actions, tag, distTag, dryRun) {
+  const base = `https://github.com/${config.repository}/releases`;
+  const release = `${base}/tag/${safeTag(tag)}`;
+  const asset = name => `${base}/download/${tag}/${encodeURIComponent(name)}`;
+  return [
+    '## Release review', '',
+    `- Mode: **${dryRun ? 'DRY RUN — no npm publish' : 'REAL PUBLISH — after npm-production approval'}**`,
+    `- GitHub Release: [${tag}](${release})`,
+    `- npm dist-tag: **${distTag}**`,
+    `- [SHA256SUMS](${asset('SHA256SUMS')}) SHA256: \`${loaded.digest}\``, '',
+    '| Package | Version | Planned action | Tarball | SHA256 |',
+    '| --- | --- | --- | --- | --- |',
+    ...actions.map(pkg => `| ${pkg.name} | ${pkg.version} | ${pkg.action} | [${pkg.asset}](${asset(pkg.asset)}) | \`${pkg.sha256}\` |`), '',
+    'publish = submit this version to npm; reuse = existing bytes verified, no upload.',
+    'Open the tarball links or Release Assets to inspect the files before approving.', '',
+  ].join('\n');
+}
+
+export async function publish(loaded, dir, distTag, dryRun, { read = readRegistry, send = npmPublish, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), visibilityAttempts = 31, releaseTag, requestedDryRun = dryRun } = {}) {
   const actions = await plan(loaded, distTag, read);
-  const summary = [`| Package | Version | Action (${dryRun ? 'dry run' : distTag}) |`, '| --- | --- | --- |', ...actions.map(pkg => `| ${pkg.name} | ${pkg.version} | ${pkg.action} |`)].join('\n') + '\n';
+  const summary = releaseTag ? releaseSummary(loaded, actions, releaseTag, distTag, requestedDryRun) : [`| Package | Version | Action (${dryRun ? 'dry run' : distTag}) |`, '| --- | --- | --- |', ...actions.map(pkg => `| ${pkg.name} | ${pkg.version} | ${pkg.action} |`)].join('\n') + '\n';
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   if (dryRun) return actions;
@@ -61,11 +79,12 @@ async function main() {
     console.log(`SHA256SUMS SHA256: ${loaded.digest}`);
     return;
   }
-  check(command === 'run' && args.length === 4, 'run <release-tag> <dist-tag> <checksums-sha256> <true|false> (GitHub Actions only)');
+  const reviewOnly = command === 'review';
+  check((reviewOnly || command === 'run') && args.length === 4, 'review|run <release-tag> <dist-tag> <checksums-sha256> <true|false> (GitHub Actions only)');
   check(process.env.GITHUB_REPOSITORY === config.repository && process.env.GITHUB_REF === 'refs/heads/main' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch', 'Run only from the configured repository main workflow_dispatch');
   const [tag, distTag, digest, dryRun] = args;
   check(['true', 'false'].includes(dryRun), 'Invalid dry_run');
-  if (dryRun === 'false') check(process.env.ACTIONS_ID_TOKEN_REQUEST_URL && process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'Missing GitHub OIDC identity');
+  if (!reviewOnly && dryRun === 'false') check(process.env.ACTIONS_ID_TOKEN_REQUEST_URL && process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'Missing GitHub OIDC identity');
   safeTag(tag);
   const release = JSON.parse(gh(['api', `repos/${config.repository}/releases/tags/${tag}`]));
   const assets = release.assets.filter(asset => asset.name === 'SHA256SUMS' || asset.name.endsWith('.tgz'));
@@ -77,7 +96,9 @@ async function main() {
       if (asset.name !== 'SHA256SUMS') safeAsset(asset.name);
       gh(['release', 'download', tag, '--repo', config.repository, '--pattern', asset.name, '--dir', dir]);
     }
-    await publish(await load(dir, digest), dir, distTag, dryRun === 'true');
+    const loaded = await load(dir, digest);
+    await publish(loaded, dir, distTag, reviewOnly || dryRun === 'true', { releaseTag: tag, requestedDryRun: dryRun === 'true' });
+    if (reviewOnly && process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${loaded.packages.find(pkg => pkg.name === config.main).version}\n`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(error.message); process.exitCode = 1; });

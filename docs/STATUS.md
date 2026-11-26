@@ -1,11 +1,11 @@
 # 演练进度
 
-更新日期：2026-11-27（北京时间）。以下“完成”只代表相应步骤；首次真实 OIDC 发布已提交子包，但 npm 自动审核尚未完成，主包尚未提交。
+更新日期：2026-11-27（北京时间）。以下“完成”只代表相应步骤；首次 OIDC 发布和部分成功后的恢复已经完成；两包 0.0.1 及 special 均已回读确认。
 
 | 步骤 | 状态 | 证据 |
 | --- | --- | --- |
 | 独立公开仓库 | 完成 | [qiaojin923/npm-oidc-release-lab](https://github.com/qiaojin923/npm-oidc-release-lab) |
-| 发布助手本地测试 | 完成，7/7 | 临时 tgz、依赖顺序、输入限制、字节校验、部分失败恢复 |
+| 发布助手本地测试 | 完成，10/10 | 临时 tgz、依赖顺序、输入限制、字节校验、部分失败恢复 |
 | GitHub runner 发布助手测试 | 完成 | [成功运行 45851330925](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45851330925) |
 | GitHub 构建 / pack / 消费者验证 0.0.0 | 完成 | [成功运行 45851416190](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45851416190) |
 | GitHub 构建 / pack / 消费者验证 0.0.1 | 完成 | [成功运行 45851448665](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45851448665) |
@@ -15,15 +15,18 @@
 | Environment 门禁配置 | 完成 | npm-production；只允许 main；required reviewer=qiaojin923；允许自己审批 |
 | 人工候选确认 | 用户已要求继续演练 | 下载候选的校验和安装调用检查再次通过 |
 | 人工发布两个 0.0.0 | 完成，registry 已回读 | 两包 0.0.0 存在，主包依赖子包 0.0.0，special 指向 0.0.0 |
-| 人工配置两个 Trusted Publisher | 用户确认完成 | 主包网页字段已核对；真实身份授权仍需实际发布验证 |
+| 人工配置两个 Trusted Publisher | 用户确认完成 | 两包均已经实际 OIDC 发布验证 |
 | GitHub Release 上传 0.0.1 | 完成 | [npm-0.0.1-b1](https://github.com/qiaojin923/npm-oidc-release-lab/releases/tag/npm-0.0.1-b1)，两份原始 tgz 与 SHA256SUMS |
 | 助手提前启动的 dry run | 已由用户取消 | [运行 45856409030](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45856409030) |
 | 用户亲自上传 | 完成 | [npm-0.0.1-b1-manual](https://github.com/qiaojin923/npm-oidc-release-lab/releases/tag/npm-0.0.1-b1-manual)，附件摘要已核对 |
 | 用户亲自 dry run 和审批 | 完成 | [成功运行 45858199215](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45858199215) |
-| 首次真实 OIDC 发布 | 子包已提交，等待 npm 自动审核；主包未提交 | [运行 45859020883](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45859020883) 在等待子包可见时超时；网页显示子包 0.0.1 为 Validating，子包信任为 Valid |
-| 等待 npm 版本可见的修正 | 本地验证通过，9/9 | 约 12 秒改为约 5 分钟；新增延迟可见及超时不重复提交测试 |
+| 首次真实 OIDC 发布 | 子包被接受后因等待可见超时，现已恢复 | [运行 45859020883](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45859020883) 在等待子包可见时超时；网页显示子包 0.0.1 为 Validating，子包信任为 Valid |
+| 等待 npm 版本可见的修正 | 已通过真实发布验证 | 约 12 秒改为约 5 分钟；新增延迟可见及超时不重复提交测试 |
 | 错误身份拒绝 / 审批拒绝 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
-| 中途失败恢复 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
+| 实际部分成功后的恢复 | 完成 | [成功运行 45860757797](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45860757797)：子包 reuse，主包 publish；两包字节与候选一致，special 均为 0.0.1 |
+| npm registry 安装调用 | 完成 | 只安装主包 0.0.1，自动获取子包 0.0.1，输出 Hello, release lab! |
+| 故意设置错误身份后的恢复 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
+| 审批前可见的发布清单 | 本地测试通过，待用户启动新运行验证 UI | 只读 preview → Summary 审批清单 → npm-production 审批 → OIDC publish；已对现成 Release 验证 review 无需 OIDC |
 
 两个包：`qiaojin-oidc-lab-sdk` 与 `@qiaojin/oidc-lab-core`。npm 首发与信任配置由用户完成；助手没有代点审批或创建 npm token。
 

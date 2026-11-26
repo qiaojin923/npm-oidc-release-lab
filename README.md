@@ -2,7 +2,7 @@
 
 独立的 npm 发布演练仓库，包含一个主包和一个被主包依赖的子包。
 
-流程：**构建候选 → 验证 demo/产物 → 人工接受 → 上传 GitHub Release → Environment 审批 → OIDC 发布**。
+流程：**构建候选 → 验证 demo/产物 → 人工接受 → 上传 GitHub Release → 查看审批清单 → Environment 审批 → OIDC 发布**。
 
 - [操作手册与人工步骤](docs/RUNBOOK.md)
 - [演练进度与证据](docs/STATUS.md)
