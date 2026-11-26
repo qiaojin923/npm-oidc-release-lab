@@ -27,6 +27,7 @@
 | npm registry 安装调用 | 完成 | 只安装主包 0.0.1，自动获取子包 0.0.1，输出 Hello, release lab! |
 | 故意设置错误身份后的恢复 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
 | 审批前可见的发布清单 | 本地测试通过，待用户启动新运行验证 UI | 只读 preview → Summary 审批清单 → npm-production 审批 → OIDC publish；已对现成 Release 验证 review 无需 OIDC |
+| 0.0.2 新流程演练 | 步骤已准备，等待用户触发构建 | 见 [0.0.2 专项步骤](TRY-0.0.2.md)；尚未构建、上传或发布 0.0.2 |
 
 两个包：`qiaojin-oidc-lab-sdk` 与 `@qiaojin/oidc-lab-core`。npm 首发与信任配置由用户完成；助手没有代点审批或创建 npm token。
 
