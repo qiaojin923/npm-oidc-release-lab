@@ -124,12 +124,75 @@ npm dist-tag ls qiaojin-oidc-lab-sdk --registry=https://registry.npmjs.org/
 
 ## 5. 配置两个包的 npm Trusted Publisher（你操作）
 
-分别打开以下两个包页面 → Settings → Trusted Publisher，选择 GitHub Actions：
+推荐命令行配置。以下命令由你执行，助手不代替登录、2FA 或修改 npm 信任。
+
+### 5.1 前置检查
+
+两个包必须已完成第 4 节的 `0.0.0` 首发，你的 npm 账号 `qiaojin` 必须有写权限，并且账号已启用 2FA。`gh auth login` 的登录态不能替代 npm 登录。
+
+本机 npm 10.9.2 不提供这里需要的 trust 命令；以下通过 `npx` 临时运行固定的 npm 11.21.0，无需全局升级。命令和参数已用该版本随包提供的 `npm-trust.md` 及 `trust github/list/revoke --help` 核对。npm trust 要求 npm 11.15.0 或以上。
+
+```bash
+cd /Users/admin/Desktop/ai-workflow/npm-oidc-release-lab
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 login --auth-type=web --registry=https://registry.npmjs.org/
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 whoami --registry=https://registry.npmjs.org/
+```
+
+`whoami` 应返回 `qiaojin`；已登录且账号正确时可跳过 login。未开启 2FA 时，先执行以下命令并按交互提示完成设置；也可以到 npm 账号设置完成：
+
+```bash
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 profile enable-2fa auth-and-writes --registry=https://registry.npmjs.org/
+```
+
+### 5.2 分别创建两个包的信任
+
+先配置子包：
+
+```bash
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust github @qiaojin/oidc-lab-core \
+  --repository=qiaojin923/npm-oidc-release-lab \
+  --file=publish-ng.yml \
+  --environment=npm-production \
+  --allow-publish \
+  --registry=https://registry.npmjs.org/
+```
+
+成功后配置主包：
+
+```bash
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust github qiaojin-oidc-lab-sdk \
+  --repository=qiaojin923/npm-oidc-release-lab \
+  --file=publish-ng.yml \
+  --environment=npm-production \
+  --allow-publish \
+  --registry=https://registry.npmjs.org/
+```
+
+按命令提示确认，并由你完成可能弹出的浏览器验证或 2FA。外层 `npx --yes` 仅确认运行指定 npm 版本；这里未给内层 trust 加 `--yes`，因此仍保留创建配置的确认。
+
+**两个包都要配，主包配置不会自动授权子包。** `qiaojin923` 是 GitHub 用户名，`qiaojin` 是 npm 用户名；`--file` 只填文件名，不带 `.github/workflows/`。`--allow-publish` 授予本流程使用的直接发布权限，不需要 `--allow-stage-publish`。这两条命令只建立信任，不会发布包，也不用把本地 npm token 放进 GitHub。
+
+### 5.3 回读确认
+
+```bash
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust list @qiaojin/oidc-lab-core --json --registry=https://registry.npmjs.org/
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust list qiaojin-oidc-lab-sdk --json --registry=https://registry.npmjs.org/
+```
+
+逐一核对 GitHub 仓库、workflow、Environment 以及 publish 权限是否与上面一致。不要只确认命令退出成功。
+
+如果提示已存在配置，先用 `trust list` 查看：配置正确则直接保留；确需替换时，取查询返回的实际 ID，撤销对应配置后，再执行第 5.2 节对应包的创建命令。以下是子包示例，`TRUST_ID` 必须替换，主包操作时同时更换包名：
+
+```bash
+npx --yes --registry=https://registry.npmjs.org/ npm@11.21.0 trust revoke @qiaojin/oidc-lab-core --id=TRUST_ID --registry=https://registry.npmjs.org/
+```
+
+### 5.4 网页备用入口
+
+如命令行验证无法完成，分别打开两个包页面 → Settings → Trusted Publisher，选择 GitHub Actions：
 
 - <https://www.npmjs.com/package/@qiaojin/oidc-lab-core>
 - <https://www.npmjs.com/package/qiaojin-oidc-lab-sdk>
-
-**两个包都要配，主包配置不会自动授权子包。** 填写完全相同的以下值：
 
 | npm 设置字段 | 填什么 |
 | --- | --- |
