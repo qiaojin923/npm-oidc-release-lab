@@ -85,3 +85,33 @@ test('npm publishes with OIDC environment and no token fallback', () => {
   assert.equal(env.ACTIONS_ID_TOKEN_REQUEST_URL, process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
   assert.equal(env.NPM_CONFIG_PROVENANCE, 'false'); assert.equal(env.NPM_CONFIG_REGISTRY, config.registry);
 });
+
+test('delayed npm visibility is awaited before publishing the dependent package', async () => {
+  const dir = await fixture(), loaded = await load(dir), docs = { [main]: empty(), [core]: empty() };
+  const writes = [], pauses = []; let pending, polls = 0;
+  const read = async name => {
+    if (name === core && pending && ++polls === 8) {
+      docs[core].versions[pending.version] = { dist: { integrity: pending.integrity } };
+      docs[core]['dist-tags'].special = pending.version;
+    }
+    return structuredClone(docs[name]);
+  };
+  const send = p => {
+    writes.push(p.name);
+    if (p.name === core) { pending = p; return; }
+    assert.ok(docs[core].versions[p.version], 'dependency must be visible before main publish');
+    docs[main].versions[p.version] = { dist: { integrity: p.integrity } };
+    docs[main]['dist-tags'].special = p.version;
+  };
+  await publish(loaded, dir, 'special', false, { read, send, pause: async ms => pauses.push(ms) });
+  assert.deepEqual(writes, [core, main]);
+  assert.equal(pauses.length, 7);
+  assert.ok(pauses.every(ms => ms === 10000));
+});
+test('an accepted but invisible publish stops without resending or publishing main', async () => {
+  const dir = await fixture(), loaded = await load(dir), docs = { [main]: empty(), [core]: empty() }, writes = [];
+  await assert.rejects(publish(loaded, dir, 'special', false, {
+    read: reader(docs), send: p => writes.push(p.name), pause: async () => {}, visibilityAttempts: 3,
+  }), /npm accepted.*visibility is not confirmed/);
+  assert.deepEqual(writes, [core]);
+});

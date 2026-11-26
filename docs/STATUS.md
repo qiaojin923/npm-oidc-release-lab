@@ -1,6 +1,6 @@
 # 演练进度
 
-更新日期：2026-11-27（北京时间）。以下“完成”只代表相应步骤；首次真实 OIDC 发布尚未执行。
+更新日期：2026-11-27（北京时间）。以下“完成”只代表相应步骤；首次真实 OIDC 发布已提交子包，但 npm 自动审核尚未完成，主包尚未提交。
 
 | 步骤 | 状态 | 证据 |
 | --- | --- | --- |
@@ -17,9 +17,11 @@
 | 人工发布两个 0.0.0 | 完成，registry 已回读 | 两包 0.0.0 存在，主包依赖子包 0.0.0，special 指向 0.0.0 |
 | 人工配置两个 Trusted Publisher | 用户确认完成 | 主包网页字段已核对；真实身份授权仍需实际发布验证 |
 | GitHub Release 上传 0.0.1 | 完成 | [npm-0.0.1-b1](https://github.com/qiaojin923/npm-oidc-release-lab/releases/tag/npm-0.0.1-b1)，两份原始 tgz 与 SHA256SUMS |
-| 助手提前启动的 dry run | 等待用户取消后亲自重做 | [运行 45856409030](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45856409030) |
-| 用户亲自上传 / 预览 / 发布 | 等待用户操作 | 按 RUNBOOK.md 第 6 节，使用新 tag npm-0.0.1-b1-manual |
-| 首次真实 OIDC 发布 | 等待用户操作 | 尚未启动真实发布 |
+| 助手提前启动的 dry run | 已由用户取消 | [运行 45856409030](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45856409030) |
+| 用户亲自上传 | 完成 | [npm-0.0.1-b1-manual](https://github.com/qiaojin923/npm-oidc-release-lab/releases/tag/npm-0.0.1-b1-manual)，附件摘要已核对 |
+| 用户亲自 dry run 和审批 | 完成 | [成功运行 45858199215](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45858199215) |
+| 首次真实 OIDC 发布 | 子包已提交，等待 npm 自动审核；主包未提交 | [运行 45859020883](https://github.com/qiaojin923/npm-oidc-release-lab/actions/runs/45859020883) 在等待子包可见时超时；网页显示子包 0.0.1 为 Validating，子包信任为 Valid |
+| 等待 npm 版本可见的修正 | 本地验证通过，9/9 | 约 12 秒改为约 5 分钟；新增延迟可见及超时不重复提交测试 |
 | 错误身份拒绝 / 审批拒绝 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
 | 中途失败恢复 | 尚未执行 | 见 RUNBOOK.md 第 7 节 |
 

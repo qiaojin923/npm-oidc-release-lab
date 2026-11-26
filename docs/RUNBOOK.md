@@ -310,7 +310,22 @@ npm dist-tag ls qiaojin-oidc-lab-sdk --registry=https://registry.npmjs.org/
 
 预期两包都有 0.0.1，主包依赖子包 0.0.1，两个 `special` 都指向 0.0.1。首次发布保持之前的 `latest` 指向不变。助手还会只安装 registry 上的主包指定版本，验证依赖自动解析及调用结果。
 
-### 6.6 相同产物重试
+### 6.6 npm 接受上传后仍在 Validating
+
+真实运行 `45859020883` 已演练到此情况：npm 接受子包 0.0.1，网页 Versions 显示 `Validating`（自动审核尚未完成），公开 registry 暂时查不到版本。此时子包 Trusted Publisher 已显示 Valid，但不能据此认定版本已公开。主包因等待子包可用而未开始发布。
+
+旧脚本约 12 秒就超时；修正后每 10 秒查询一次，最多等待约 5 分钟，并输出等待进度。超过等待时间仍停止后续包，明确说明上传已接受、可见性尚未确认；不会在等待循环中反复提交 npm publish。npm 审核可能超过 5 分钟，这种情况下需要停止并等 npm 完成。
+
+你打开子包 npm 页面 → Versions，确认 0.0.1 从 Validating 变成 Published，再执行：
+
+```bash
+npm view @qiaojin/oidc-lab-core@0.0.1 version --registry=https://registry.npmjs.org/
+npm dist-tag ls @qiaojin/oidc-lab-core --registry=https://registry.npmjs.org/
+```
+
+应看到版本 0.0.1 和 special: 0.0.1。然后由你重新执行第 6.4 节的 start，启动使用当前 main 代码的新运行，不要点旧运行的 Re-run。候选 tgz 和 Release tag 均复用原值，不重新 pack 或上传。新运行校验子包字节后显示 reuse，只发布主包；主包也可能经历 Validating。若审核失败，先查看 npm 页面给出的原因并告诉助手，不要立刻换版本号重发。
+
+### 6.7 相同产物重试
 
 发布核对通过后，由你再次执行第 6.4 节的 start 并审批。预期两包都显示 `reuse`，无需重新发布；这验证相同产物重试不会造成冲突。若部分失败，也先保留原文件，让助手读日志确认后，再按同一批文件恢复。
 

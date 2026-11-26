@@ -20,7 +20,7 @@ export function npmEnv() {
 }
 const npmPublish = pkg => execFileSync('npm', ['publish', path.resolve(pkg.file), '--registry', config.registry, '--access', 'public', '--tag', pkg.distTag, '--ignore-scripts', '--provenance=false'], { env: npmEnv(), stdio: 'inherit' });
 
-export async function publish(loaded, dir, distTag, dryRun, { read = readRegistry, send = npmPublish, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+export async function publish(loaded, dir, distTag, dryRun, { read = readRegistry, send = npmPublish, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), visibilityAttempts = 31 } = {}) {
   const actions = await plan(loaded, distTag, read);
   const summary = [`| Package | Version | Action (${dryRun ? 'dry run' : distTag}) |`, '| --- | --- | --- |', ...actions.map(pkg => `| ${pkg.name} | ${pkg.version} | ${pkg.action} |`)].join('\n') + '\n';
   console.log(summary);
@@ -32,16 +32,19 @@ export async function publish(loaded, dir, distTag, dryRun, { read = readRegistr
     if (pkg.action === 'reuse') { console.log(`Reuse ${pkg.name}@${pkg.version}`); continue; }
     send({ ...pkg, file: path.join(dir, pkg.asset), distTag });
     let confirmed = false;
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < visibilityAttempts; attempt++) {
       const remote = await read(pkg.name), version = remote?.versions?.[pkg.version];
       if (version) {
         await sameContent(version, pkg);
         check(remote['dist-tags'][distTag] === pkg.version, `Unexpected ${distTag}: ${pkg.name}`);
         confirmed = true; break;
       }
-      await pause(2000);
+      if (attempt + 1 < visibilityAttempts) {
+        console.log(`Waiting for npm visibility: ${pkg.name}@${pkg.version} (${attempt + 1}/${visibilityAttempts})`);
+        await pause(10000);
+      }
     }
-    check(confirmed, `npm visibility timeout: ${pkg.name}; rerun the same artifacts`);
+    check(confirmed, `npm accepted ${pkg.name}@${pkg.version}, but visibility is not confirmed. Check npm processing status before retrying the same artifacts; remaining packages were not published`);
     console.log(`Published ${pkg.name}@${pkg.version}`);
   }
   return actions;
