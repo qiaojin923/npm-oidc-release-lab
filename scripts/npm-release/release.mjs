@@ -7,11 +7,11 @@ import { check, checksums, config, here, load, plan, readRegistry, safeAsset, sa
 
 const gh = args => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 export function uploadArgs(dir, tag, loaded) {
-  return ['release', 'create', safeTag(tag), ...['SHA256SUMS', ...loaded.assets].map(name => path.resolve(dir, name)), '--repo', config.repository, '--target', 'main', '--latest=false', '--title', tag, '--notes', 'QA-accepted build artifacts. npm publication is a separate workflow.'];
+  return ['release', 'create', safeTag(tag), ...['SHA256SUMS', ...loaded.assets].map(name => path.resolve(dir, name)), '--repo', config.repository, '--target', 'npm', '--latest=false', '--title', tag, '--notes', 'QA-accepted build artifacts. npm publication is a separate workflow.'];
 }
 export function startArgs(tag, distTag, digest, dryRun) {
   check(config.distTags.includes(distTag) && /^[a-f0-9]{64}$/.test(digest), 'Invalid dist-tag/checksum');
-  return ['workflow', 'run', 'publish-ng.yml', '--repo', config.repository, '--ref', 'main', '-f', `release_tag=${safeTag(tag)}`, '-f', `dist_tag=${distTag}`, '-f', `checksums_sha256=${digest}`, '-f', `dry_run=${dryRun}`];
+  return ['workflow', 'run', 'publish-ng.yml', '--repo', config.repository, '--ref', 'npm', '-f', `release_tag=${safeTag(tag)}`, '-f', `dist_tag=${distTag}`, '-f', `checksums_sha256=${digest}`, '-f', `dry_run=${dryRun}`];
 }
 export function npmEnv() {
   const env = { ...process.env };
@@ -81,7 +81,7 @@ async function main() {
   }
   const reviewOnly = command === 'review';
   check((reviewOnly || command === 'run') && args.length === 4, 'review|run <release-tag> <dist-tag> <checksums-sha256> <true|false> (GitHub Actions only)');
-  check(process.env.GITHUB_REPOSITORY === config.repository && process.env.GITHUB_REF === 'refs/heads/main' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch', 'Run only from the configured repository main workflow_dispatch');
+  check(process.env.GITHUB_REPOSITORY === config.repository && process.env.GITHUB_REF === 'refs/heads/npm' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch', 'Run only from the configured repository npm workflow_dispatch');
   const [tag, distTag, digest, dryRun] = args;
   check(['true', 'false'].includes(dryRun), 'Invalid dry_run');
   if (!reviewOnly && dryRun === 'false') check(process.env.ACTIONS_ID_TOKEN_REQUEST_URL && process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'Missing GitHub OIDC identity');

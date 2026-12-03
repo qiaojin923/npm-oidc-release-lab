@@ -50,9 +50,11 @@ test('upload and start use structured, complete arguments with checksum binding'
   const dir = await fixture(), loaded = await load(dir);
   const upload = uploadArgs(dir, 'npm-0.0.1-b1', loaded);
   assert.ok(upload.includes('--latest=false'));
+  assert.equal(upload[upload.indexOf('--target') + 1], 'npm');
   for (const name of ['SHA256SUMS', ...loaded.assets]) assert.ok(upload.includes(path.join(dir, name)));
   const start = startArgs('npm-0.0.1-b1', 'special', loaded.digest, true);
   assert.ok(start.includes('dry_run=true'));
+  assert.equal(start[start.indexOf('--ref') + 1], 'npm');
   assert.ok(start.includes(`checksums_sha256=${loaded.digest}`));
   assert.ok(start.includes('dist_tag=special'));
   assert.throws(() => startArgs('tag', 'not-allowed', loaded.digest, false));

@@ -1,7 +1,7 @@
 name: Test publishing tools
 on:
   push:
-    branches: [main]
+    branches: [npm]
     paths:
       - 'scripts/**'
       - 'packages/**'

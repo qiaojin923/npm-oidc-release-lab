@@ -28,7 +28,7 @@ concurrency:
 jobs:
   preview:
     name: Review release artifacts
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/npm'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -54,9 +54,9 @@ jobs:
   publish:
     name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }} ${{ needs.preview.outputs.version }} → ${{ inputs.dist_tag }} (${{ inputs.release_tag }})
     needs: preview
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/npm'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     environment:
       name: npm-production
       url: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#summary
